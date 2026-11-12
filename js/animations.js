@@ -1,281 +1,410 @@
 /**
- * GAROZO! Party Game — Orquestador Visual de Animaciones (js/animations.js)
- * Controla:
- * 1. La Masita Anfitriona (idle, nerviosa con sudor, carrera con polvo + patada, alegría y shock).
- * 2. El Cubo 3D en CSS (rotación exacta hacia las 6 caras dibujadas y sombra elástica).
- * 3. La secuencia caótica «¡GAROZOOO!» (pausa dramática 350ms, screen-shake, banner y estampida).
- * 4. La celebración «WIN!» (desfile de la Masita de la trompeta, ronda feliz y confeti de grafito).
+ * js/animations.js
+ * Orquestador y Director Técnico de Animación para "GAROZO! party game".
+ * Controla la Masita Anfitriona, la física del Dado 3D, la Estampida Caótica y la Fanfarria de Victoria.
  */
 
-export class GarozoAnimationDirector {
-  constructor(elements, assetsMap) {
-    this.el = elements;
-    this.assets = assetsMap;
-    this.rollSpinCounter = 0;
+class GarozoAnimations {
+  /**
+   * @param {object} [options]
+   * @param {object} [options.sprites] - reemplaza sprites (CHUPITO! usa la botella en vez de la Masita)
+   * @param {(player:object, cls:string) => string} [options.avatarHTML] - avatar del aviso de turno
+   */
+  constructor(options = {}) {
+    this.options = options;
+    this.hostWrap = document.getElementById('hostMasitaWrap');
+    this.hostBody = document.getElementById('hostMasitaBody');
+    this.hostImg = document.getElementById('hostMasitaImg');
+    this.hostTint = document.getElementById('hostTintLayer');
+    this.hostDust = document.getElementById('hostDust');
+    this.hostSweat = document.getElementById('hostSweat');
+    this.diceCube = document.getElementById('diceCube');
+    this.diceShadow = document.getElementById('diceShadow');
+    this.diceScene = document.getElementById('diceScene');
+    this.diceStageWrap = document.getElementById('diceStageWrap');
+    this.garozoOverlay = document.getElementById('garozoOverlay');
+    this.winOverlay = document.getElementById('winOverlay');
+    this.turnToast = document.getElementById('turnToast');
+    this.appContainer = document.querySelector('.sketchbook-container');
 
-    // Orientaciones exactas (grados X, Y) para que cada cara del cubo 3D quede al frente
-    // con una ligera inclinación isométrica para apreciar el volumen 3D del dado
+    this.diceRotX = 0;
+    this.diceRotY = 0;
+    this.hostColor = '#ffe270';
+    this.turnToastTimer = null;
+
+    this.sprites = {
+      idle: 'assets/sprites/masita_idle.png',
+      run: 'assets/sprites/masita_run.png',
+      nervous: 'assets/sprites/masita_nervous.png',
+      happy: 'assets/sprites/masita_happy.png',
+      shock: 'assets/sprites/panic_dizzy.png',
+      trumpet: 'assets/sprites/masita_trumpet.png',
+      scream: 'assets/sprites/panic_scream.png',
+      fall: 'assets/sprites/panic_fall.png',
+      crash: 'assets/sprites/panic_crash.png',
+      dead: 'assets/sprites/panic_dead.png',
+      dust: 'assets/sprites/fx_dust.png',
+      sweat: 'assets/sprites/fx_sweat.png',
+      garozoBanner: 'assets/sprites/banner_garozo.png',
+      winBanner: 'assets/sprites/banner_win.png',
+      ...(options.sprites || {})
+    };
+
+    // Rotación que deja cada cara mirando a cámara (ver .face-N en animations.css)
     this.faceRotations = {
-      1: { rx: -10, ry: 12 },
-      2: { rx: -10, ry: -168 },
-      3: { rx: -10, ry: -78 },
-      4: { rx: -10, ry: 102 },
-      5: { rx: -100, ry: 0 },
-      6: { rx: 80, ry: 0 },
+      1: { x: 0, y: 0 },
+      2: { x: 0, y: -90 },
+      3: { x: -90, y: 0 },
+      4: { x: 90, y: 0 },
+      5: { x: 0, y: 90 },
+      6: { x: 0, y: 180 }
     };
   }
 
   /**
-   * Resuelve la ruta de un sprite (permite usar data URIs embebidos o rutas relativas)
+   * HTML de una Masita "pintada" con el color del jugador.
+   * El sprite tiene el cuerpo crema opaco; una capa de color con mix-blend-mode: multiply,
+   * recortada con la silueta del propio sprite (mask-image), tiñe el cuerpo y deja el lápiz negro.
+   * Si el navegador no aplica la máscara (p. ej. abriendo el archivo con file://),
+   * la capa simplemente no se ve y queda la Masita crema original.
    */
-  getSpriteUrl(key) {
-    return (this.assets && this.assets[key]) || key;
+  static tintedMasitaHTML(src, color, extraClass = '') {
+    const url = `url('${src}')`;
+    return `<div class="masita-tinted ${extraClass}" style="--tint:${color}">` +
+      `<img src="${src}" alt="" draggable="false">` +
+      `<span class="tint-layer" style="-webkit-mask-image:${url};mask-image:${url}"></span>` +
+      `</div>`;
+  }
+
+  setHostColor(color) {
+    this.hostColor = color || this.hostColor;
+    if (this.hostBody) this.hostBody.style.setProperty('--tint', this.hostColor);
+  }
+
+  setHostSprite(src) {
+    if (this.hostImg) this.hostImg.src = src;
+    if (this.hostTint) {
+      const url = `url('${src}')`;
+      this.hostTint.style.webkitMaskImage = url;
+      this.hostTint.style.maskImage = url;
+    }
   }
 
   /**
-   * Configura el estado de reposo o nerviosismo de la Masita Anfitriona según la racha
+   * Cambia la pose y animación de la Masita Anfitriona
+   * @param {string} pose - 'idle', 'run', 'nervous', 'happy', 'shock'
    */
-  updateHostMood(rollStreak = 0) {
-    const { hostImg, hostDust, hostSweat } = this.el;
-    if (!hostImg) return;
+  setHostPose(pose) {
+    if (!this.hostImg || !this.hostWrap) return;
 
-    hostImg.classList.remove('state-kick', 'state-happy', 'state-dead', 'state-idle', 'state-nervous');
-    if (hostDust) hostDust.classList.remove('is-active');
+    this.hostWrap.classList.remove('masita-idle-anim', 'masita-nervous-anim', 'masita-happy-jump');
+    if (this.hostSweat) {
+      this.hostSweat.classList.remove('sweat-pop');
+      this.hostSweat.style.opacity = '0';
+    }
+    void this.hostWrap.offsetWidth; // reinicia la animación si se repite la pose
 
-    if (rollStreak >= 3) {
-      hostImg.src = this.getSpriteUrl('masita_nervous');
-      hostImg.classList.add('state-nervous');
-      if (hostSweat) hostSweat.classList.add('is-active');
-    } else {
-      hostImg.src = this.getSpriteUrl('masita_idle');
-      hostImg.classList.add('state-idle');
-      if (hostSweat) hostSweat.classList.remove('is-active');
+    switch (pose) {
+      case 'nervous':
+        this.setHostSprite(this.sprites.nervous);
+        this.hostWrap.classList.add('masita-nervous-anim');
+        if (this.hostSweat) {
+          this.hostSweat.classList.add('sweat-pop');
+          this.hostSweat.style.opacity = '';
+        }
+        break;
+      case 'run':
+        this.setHostSprite(this.sprites.run);
+        break;
+      case 'happy':
+        this.setHostSprite(this.sprites.happy);
+        this.hostWrap.classList.add('masita-happy-jump');
+        break;
+      case 'shock':
+        this.setHostSprite(this.sprites.shock);
+        this.hostWrap.classList.add('masita-nervous-anim');
+        break;
+      case 'idle':
+      default:
+        this.setHostSprite(this.sprites.idle);
+        this.hostWrap.classList.add('masita-idle-anim');
+        break;
     }
   }
 
   /**
-   * Ejecuta la coreografía completa de tirada:
-   * 1. La Masita corre con nube de polvo y patea el dado.
-   * 2. El cubo 3D salta por el aire y gira en X, Y, Z hasta aterrizar en `faceValue` (1..6).
-   * 3. Invoca `onLanded()` al finalizar el aterrizaje.
+   * Coreografía completa de la Patada de la Masita y Vuelo del Dado 3D
    */
-  playRollSequence(faceValue, onLanded) {
-    const { hostImg, hostDust, hostSweat, diceScene, diceCube, diceShadow } = this.el;
+  playKickAndRoll(diceValue, onImpact, onLand) {
+    return new Promise((resolve) => {
+      this.setHostPose('run');
+      this.hostWrap.classList.remove('masita-kick-sequence');
+      void this.hostWrap.offsetWidth;
+      this.hostWrap.classList.add('masita-kick-sequence');
 
-    // 1. Masita corre y lanza la patada
-    if (hostSweat) hostSweat.classList.remove('is-active');
-    if (hostImg) {
-      hostImg.classList.remove('state-idle', 'state-nervous', 'state-happy', 'state-dead', 'state-kick');
-      hostImg.src = this.getSpriteUrl('masita_run');
-      void hostImg.offsetWidth; // reflow para reiniciar animación
-      hostImg.classList.add('state-kick');
-    }
+      // Polvo de arranque
+      setTimeout(() => {
+        if (this.hostDust) {
+          this.hostDust.classList.remove('dust-burst');
+          void this.hostDust.offsetWidth;
+          this.hostDust.classList.add('dust-burst');
+        }
+      }, 180);
 
-    if (hostDust) {
-      hostDust.classList.remove('is-active');
-      void hostDust.offsetWidth;
-      hostDust.classList.add('is-active');
-    }
+      // ¡Impacto de la patada!
+      setTimeout(() => {
+        if (onImpact) onImpact();
 
-    // 2. A los 160ms (momento del impacto de la patada), el dado 3D despega y rota
+        this.diceScene.classList.remove('dice-rolling-flight');
+        this.diceShadow.classList.remove('dice-shadow-flight');
+        void this.diceScene.offsetWidth;
+        this.diceScene.classList.add('dice-rolling-flight');
+        this.diceShadow.classList.add('dice-shadow-flight');
+
+        // Siempre sumamos vueltas completas sobre la rotación actual, así el dado gira
+        // aunque salga la misma cara dos veces seguidas.
+        const target = this.faceRotations[diceValue] || { x: 0, y: 0 };
+        const spinsX = 2 + Math.floor(Math.random() * 2);
+        const spinsY = 2 + Math.floor(Math.random() * 2);
+        this.diceRotX = (Math.ceil(this.diceRotX / 360) + spinsX) * 360 + target.x;
+        this.diceRotY = (Math.ceil(this.diceRotY / 360) + spinsY) * 360 + target.y;
+
+        this.diceCube.style.transition = 'transform 0.92s cubic-bezier(0.2, 0.8, 0.25, 1)';
+        this.diceCube.style.transform = `rotateX(${this.diceRotX}deg) rotateY(${this.diceRotY}deg)`;
+      }, 420);
+
+      // Aterrizaje
+      setTimeout(() => {
+        if (onLand) onLand(diceValue);
+        this.diceScene.classList.remove('dice-rolling-flight');
+        this.diceShadow.classList.remove('dice-shadow-flight');
+        this.hostWrap.classList.remove('masita-kick-sequence');
+        resolve(diceValue);
+      }, 1380);
+    });
+  }
+
+  /**
+   * Globito con el valor sacado, encima del dado
+   */
+  popDiceValue(value) {
+    if (!this.diceStageWrap) return;
+    const pop = document.createElement('div');
+    pop.className = `dice-value-pop ${value === 1 ? 'is-garozo' : ''}`;
+    pop.textContent = value === 1 ? '¡1!' : `+${value}`;
+    this.diceStageWrap.appendChild(pop);
+    setTimeout(() => pop.remove(), 1100);
+  }
+
+  /**
+   * Aviso grande de "Turno de X" — clave para pasarse el móvil en la misma pantalla
+   */
+  showTurnToast(player) {
+    if (!this.turnToast || !player) return;
+    const avatar = this.options.avatarHTML
+      ? this.options.avatarHTML(player, 'toast-avatar')
+      : GarozoAnimations.tintedMasitaHTML(this.sprites.run, player.color, 'toast-avatar');
+    this.turnToast.innerHTML = `
+      ${avatar}
+      <div class="toast-text">
+        <span class="toast-small">¡Te toca!</span>
+        <span class="toast-name"></span>
+      </div>`;
+    this.turnToast.querySelector('.toast-name').textContent = player.name;
+    this.turnToast.style.setProperty('--p-color', player.color);
+
+    this.turnToast.classList.remove('show');
+    void this.turnToast.offsetWidth;
+    this.turnToast.classList.add('show');
+
+    clearTimeout(this.turnToastTimer);
+    this.turnToastTimer = setTimeout(() => this.turnToast.classList.remove('show'), 1500);
+  }
+
+  /**
+   * Secuencia de Caos «¡GAROZOOO!» (Tirada = 1)
+   */
+  playGarozoSequence(lostPoints, onComplete) {
+    this.setHostPose('shock');
+
     setTimeout(() => {
-      this.rollSpinCounter += 1;
-      const target = this.faceRotations[faceValue] || this.faceRotations[1];
-
-      // Añadimos vueltas completas (360 * k) para que el cubo siempre gire con energía
-      const extraX = this.rollSpinCounter * 720;
-      const extraY = this.rollSpinCounter * 1080;
-
-      if (diceScene) {
-        diceScene.classList.remove('is-jumping');
-        void diceScene.offsetWidth;
-        diceScene.classList.add('is-jumping');
+      if (this.appContainer) {
+        this.appContainer.classList.remove('screen-quake');
+        void this.appContainer.offsetWidth;
+        this.appContainer.classList.add('screen-quake');
       }
 
-      if (diceShadow) {
-        diceShadow.classList.remove('is-jumping');
-        void diceShadow.offsetWidth;
-        diceShadow.classList.add('is-jumping');
+      if (this.garozoOverlay) {
+        this.garozoOverlay.classList.add('active');
+        this.garozoOverlay.innerHTML = `
+          <div class="garozo-banner-wrap garozo-banner-slam">
+            <img src="${this.sprites.garozoBanner}" class="garozo-banner-img" alt="¡GAROZOOO!">
+            ${lostPoints > 0 ? `<div class="garozo-lost">−${lostPoints} pts</div>` : ''}
+          </div>
+          <div class="stampede-container"></div>
+        `;
       }
 
-      if (diceCube) {
-        diceCube.style.transform = `rotateX(${target.rx - extraX}deg) rotateY(${target.ry + extraY}deg)`;
-      }
-    }, 160);
-
-    // 3. Aterrizaje del dado a los 900ms
-    setTimeout(() => {
-      if (typeof onLanded === 'function') {
-        onLanded();
-      }
-    }, 900);
-  }
-
-  /**
-   * Secuencia de Plantarse: Masita salta feliz y partículas de puntos viajan al marcador
-   */
-  playBankSequence(bankedPoints, activeCardEl, onComplete) {
-    const { hostImg, hostSweat, turnPointsEl } = this.el;
-
-    if (hostSweat) hostSweat.classList.remove('is-active');
-    if (hostImg) {
-      hostImg.classList.remove('state-idle', 'state-nervous', 'state-kick', 'state-dead');
-      hostImg.src = this.getSpriteUrl('masita_happy');
-      hostImg.classList.add('state-happy');
-    }
-
-    // Lanzar partícula flotante desde el contador central hacia la tarjeta del jugador activo
-    if (turnPointsEl && activeCardEl) {
-      const startRect = turnPointsEl.getBoundingClientRect();
-      const endRect = activeCardEl.getBoundingClientRect();
-
-      const particle = document.createElement('div');
-      particle.className = 'floating-score-particle';
-      particle.textContent = `+${bankedPoints} PTS`;
-      particle.style.left = `${startRect.left + startRect.width / 2 - 40}px`;
-      particle.style.top = `${startRect.top}px`;
-      document.body.appendChild(particle);
-
-      requestAnimationFrame(() => {
-        const dx = endRect.left + endRect.width / 2 - (startRect.left + startRect.width / 2);
-        const dy = endRect.top + endRect.height / 2 - startRect.top;
-        particle.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.75)`;
-        particle.style.opacity = '0.15';
-      });
+      this.spawnChaosStampede();
 
       setTimeout(() => {
-        particle.remove();
-      }, 680);
-    }
-
-    setTimeout(() => {
-      if (typeof onComplete === 'function') onComplete();
-    }, 780);
-  }
-
-  /**
-   * Secuencia «¡GAROZOOO!» cuando sale un 1:
-   * - Pausa dramática de 350ms con Masita anfitriona en shock (`panic_dead.png`).
-   * - Caída de `banner_garozo.png` + temblor de pantalla.
-   * - Estampida caótica de 9 Masitas cruzando la pantalla con 4 patrones aleatorios (~2.2s).
-   */
-  playGarozoStampede(lostPoints, onComplete) {
-    const {
-      appShell,
-      hostImg,
-      hostSweat,
-      garozoOverlay,
-      garozoBanner,
-      garozoSubtitle,
-      stampedeLane,
-    } = this.el;
-
-    // 1. Pausa dramática de 350ms con la Masita Anfitriona congelada en shock
-    if (hostSweat) hostSweat.classList.remove('is-active');
-    if (hostImg) {
-      hostImg.classList.remove('state-idle', 'state-nervous', 'state-kick', 'state-happy');
-      hostImg.src = this.getSpriteUrl('panic_dead');
-      void hostImg.offsetWidth;
-      hostImg.classList.add('state-dead');
-    }
-
-    setTimeout(() => {
-      // 2. Temblor de pantalla + Banner "¡GAROZOOO!"
-      if (appShell) {
-        appShell.classList.remove('screen-shake-active');
-        void appShell.offsetWidth;
-        appShell.classList.add('screen-shake-active');
-      }
-
-      if (garozoSubtitle) {
-        garozoSubtitle.textContent =
-          lostPoints > 0
-            ? `¡SACÓ UN 1! Pierde ${lostPoints} pts y pasa el turno`
-            : '¡SACÓ UN 1! Pasa el turno';
-      }
-
-      if (garozoOverlay) {
-        garozoOverlay.classList.add('is-visible');
-      }
-
-      if (garozoBanner) {
-        garozoBanner.classList.remove('slam-in');
-        void garozoBanner.offsetWidth;
-        garozoBanner.classList.add('slam-in');
-      }
-
-      // 3. Generar estampida caótica de 9 Masitas con los 4 patrones de movimiento
-      if (stampedeLane) {
-        stampedeLane.innerHTML = '';
-        const panicSprites = [
-          'panic_scream',
-          'panic_fall',
-          'panic_crash',
-          'panic_dizzy',
-          'panic_dead',
-        ];
-        const patterns = [
-          'stampedeRunLTR',
-          'stampedeRunRTL',
-          'stampedeTumbleLTR',
-          'stampedeSlideRTL',
-        ];
-
-        const count = 9;
-        for (let i = 0; i < count; i++) {
-          const img = document.createElement('img');
-          const spriteKey = panicSprites[i % panicSprites.length];
-          const patternName = patterns[i % patterns.length];
-
-          img.src = this.getSpriteUrl(spriteKey);
-          img.className = 'stampede-runner';
-
-          // Distribuir verticalmente entre el 28% y el 80% de la pantalla
-          const topPct = 28 + ((i * 17) % 52);
-          const duration = 1.15 + (i % 3) * 0.22;
-          const delay = (i * 0.09).toFixed(2);
-          const size = 96 + (i % 3) * 18;
-
-          img.style.top = `${topPct}vh`;
-          img.style.width = `${size}px`;
-          img.style.height = `${size}px`;
-          img.style.animation = `${patternName} ${duration}s cubic-bezier(0.25, 0.8, 0.4, 1) ${delay}s forwards`;
-
-          stampedeLane.appendChild(img);
+        if (this.garozoOverlay) {
+          this.garozoOverlay.classList.remove('active');
+          this.garozoOverlay.innerHTML = '';
         }
-      }
+        if (this.appContainer) this.appContainer.classList.remove('screen-quake');
+        this.setHostPose('idle');
+        if (onComplete) onComplete();
+      }, 2300);
     }, 350);
-
-    // 4. Finalizar secuencia ágil a los 2250ms y ceder el turno
-    setTimeout(() => {
-      if (garozoOverlay) {
-        garozoOverlay.classList.remove('is-visible');
-      }
-      if (stampedeLane) {
-        stampedeLane.innerHTML = '';
-      }
-      if (typeof onComplete === 'function') {
-        onComplete();
-      }
-    }, 2250);
   }
 
   /**
-   * Genera confeti de papel y grafito en el escenario de victoria
+   * Estampida aleatoria: Masitas de colores corriendo en pánico
    */
-  spawnWinConfetti(containerEl) {
-    if (!containerEl) return;
-    containerEl.querySelectorAll('.sketch-confetti-piece').forEach((n) => n.remove());
+  spawnChaosStampede() {
+    const container = this.garozoOverlay && this.garozoOverlay.querySelector('.stampede-container');
+    if (!container) return;
 
-    const colors = ['#ffe270', '#ffbfa8', '#b8f2d0', '#bde0fe', '#221e1b', '#fdfaf1'];
-    for (let i = 0; i < 24; i++) {
-      const piece = document.createElement('span');
-      piece.className = 'sketch-confetti-piece';
-      piece.style.left = `${(i * 19) % 96}%`;
-      piece.style.backgroundColor = colors[i % colors.length];
-      piece.style.animationDelay = `${(i * 0.11).toFixed(2)}s`;
-      piece.style.setProperty('--drift', `${(i % 2 === 0 ? 1 : -1) * (15 + (i % 25))}px`);
-      containerEl.appendChild(piece);
+    const patternType = Math.floor(Math.random() * 3);
+    const panicSprites = [this.sprites.scream, this.sprites.fall, this.sprites.shock, this.sprites.dead, this.sprites.run];
+    const colors = GarozoGameState.PLAYER_COLORS;
+    const count = 7 + Math.floor(Math.random() * 4);
+
+    for (let i = 0; i < count; i++) {
+      const sprite = panicSprites[Math.floor(Math.random() * panicSprites.length)];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const holder = document.createElement('div');
+      holder.innerHTML = GarozoAnimations.tintedMasitaHTML(sprite, color, 'stampede-masita');
+      const masita = holder.firstElementChild;
+
+      const size = 70 + Math.floor(Math.random() * 45);
+      const delay = i * 0.13 + Math.random() * 0.1;
+      const duration = 1.1 + Math.random() * 0.6;
+      masita.style.width = `${size}px`;
+      masita.style.height = `${size}px`;
+      masita.style.top = `${28 + Math.random() * 55}%`;
+
+      const goRight = patternType === 0 || (patternType === 2 && i % 2 === 0);
+      if (goRight) {
+        masita.style.left = '-140px';
+        masita.style.animation = `stampedeRight ${duration}s cubic-bezier(0.2, 0.8, 0.4, 1) ${delay}s forwards`;
+      } else {
+        masita.style.right = '-140px';
+        masita.style.animation = `stampedeLeftRoll ${duration}s ease-in-out ${delay}s forwards`;
+      }
+      container.appendChild(masita);
     }
+
+    // Patrón cruzado: choque de frente en el centro
+    if (patternType === 2) {
+      setTimeout(() => {
+        const crash = document.createElement('img');
+        crash.src = this.sprites.crash;
+        crash.className = 'stampede-masita stampede-crash';
+        container.appendChild(crash);
+      }, 400);
+    }
+  }
+
+  /**
+   * Secuencia de Victoria «WIN!» con podio
+   */
+  playWinSequence(winner, players, onRematch, onNewGame) {
+    if (!this.winOverlay) return;
+
+    const ranking = [...players].sort((a, b) => b.savedPoints - a.savedPoints);
+    const medals = ['🥇', '🥈', '🥉'];
+    const rows = ranking.map((p, i) => `
+      <li class="rank-row" style="--p-color:${p.color}">
+        <span class="rank-pos">${medals[i] || `${i + 1}.`}</span>
+        ${GarozoAnimations.tintedMasitaHTML(this.sprites.idle, p.color, 'rank-avatar')}
+        <span class="rank-name"></span>
+        <span class="rank-score">${p.savedPoints}</span>
+      </li>`).join('');
+
+    this.winOverlay.innerHTML = `
+      <div id="winConfettiContainer" class="confetti-container"></div>
+      <img src="${this.sprites.winBanner}" class="win-banner-img boil-living" alt="WIN!">
+      <div class="win-parade-area">
+        ${GarozoAnimations.tintedMasitaHTML(this.sprites.happy, winner.color, 'win-dancer win-dancer-left')}
+        ${GarozoAnimations.tintedMasitaHTML(this.sprites.trumpet, winner.color, 'trumpet-masita trumpet-march')}
+        ${GarozoAnimations.tintedMasitaHTML(this.sprites.happy, winner.color, 'win-dancer win-dancer-right')}
+      </div>
+      <div class="winner-name-display" style="--p-color:${winner.color}"></div>
+      <div class="winner-score-display">¡Campeón con ${winner.savedPoints} puntos!</div>
+      <ol class="rank-list">${rows}</ol>
+      <div class="win-actions">
+        <button class="btn-game btn-roll" id="btnRematch">¡REVANCHA!</button>
+        <button class="btn-game btn-bank" id="btnNewGame">NUEVA PARTIDA</button>
+      </div>
+    `;
+    // Nombres como texto (no HTML) para evitar inyecciones desde el nombre del jugador
+    this.winOverlay.querySelector('.winner-name-display').textContent = winner.name;
+    this.winOverlay.querySelectorAll('.rank-name').forEach((el, i) => { el.textContent = ranking[i].name; });
+
+    this.winOverlay.classList.add('active');
+
+    const close = () => {
+      this.winOverlay.classList.remove('active');
+      this.winOverlay.innerHTML = '';
+    };
+    this.winOverlay.querySelector('#btnRematch').addEventListener('click', () => { close(); onRematch && onRematch(); });
+    this.winOverlay.querySelector('#btnNewGame').addEventListener('click', () => { close(); onNewGame && onNewGame(); });
+
+    this.spawnConfetti();
+  }
+
+  spawnConfetti() {
+    const container = document.getElementById('winConfettiContainer');
+    if (!container) return;
+
+    const colors = ['#ffe270', '#ff758f', '#99e2b4', '#a2d2ff', '#ffd166', '#ffc6ff'];
+    for (let i = 0; i < 40; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDelay = `${Math.random() * 1.5}s`;
+      piece.style.animationDuration = `${2.0 + Math.random() * 1.5}s`;
+      container.appendChild(piece);
+    }
+  }
+
+  /**
+   * Vuelo de burbuja de puntos hacia la tarjeta del jugador al plantarse
+   */
+  flyPointsToPlayer(targetElement, points) {
+    if (!targetElement) return;
+
+    const rect = targetElement.getBoundingClientRect();
+    const sourceEl = document.getElementById('turnPointsValue');
+    const sourceRect = sourceEl
+      ? sourceEl.getBoundingClientRect()
+      : { left: window.innerWidth / 2, top: window.innerHeight / 2 };
+
+    const bubble = document.createElement('div');
+    bubble.className = 'flying-point-bubble';
+    bubble.innerText = `+${points}`;
+    bubble.style.left = `${sourceRect.left}px`;
+    bubble.style.top = `${sourceRect.top}px`;
+    document.body.appendChild(bubble);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        bubble.style.left = `${rect.left + rect.width / 2 - 20}px`;
+        bubble.style.top = `${rect.top + rect.height / 2 - 15}px`;
+        bubble.style.transform = 'scale(0.85)';
+        bubble.style.opacity = '0.9';
+      });
+    });
+
+    setTimeout(() => {
+      bubble.remove();
+      targetElement.classList.add('bump');
+      setTimeout(() => targetElement.classList.remove('bump'), 200);
+    }, 680);
   }
 }
+
+window.GarozoAnimations = GarozoAnimations;

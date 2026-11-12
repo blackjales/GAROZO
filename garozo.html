@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>GAROZO! Party Game 🎲</title>
+  
+  <!-- Fuente manuscrita (si no hay internet, cae a Comic Sans / cursiva del sistema) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap">
+
+  <!-- Estilos del Sketchbook Vivo -->
+  <link rel="stylesheet" href="css/main.css?v=7">
+  <link rel="stylesheet" href="css/animations.css?v=7">
+  <link rel="stylesheet" href="css/pencil.css?v=7">
+
+  <!-- Favicon e Icono de App -->
+  <link rel="icon" type="image/png" href="assets/sprites/masita_idle.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+
+  <!-- Contenedor Principal de la Libreta de Dibujo -->
+  <main class="sketchbook-container" id="sketchbookApp">
+    
+    <!-- Argollas de espiral en la parte superior -->
+    <header class="spiral-rings" aria-hidden="true">
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+      <div class="spiral-ring"></div>
+    </header>
+
+    <!-- Barra de Herramientas Superior -->
+    <nav class="top-bar">
+      <div class="logo-wrap" id="btnLogo" title="Acerca del juego">
+        <img src="assets/sprites/logo_garozo.png" class="logo-img boil-living" alt="GAROZO! party game">
+      </div>
+
+      <div class="top-actions">
+        <a class="icon-btn" href="index.html" title="Volver al menú de juegos" aria-label="Menú de juegos">🏠</a>
+        <div class="target-badge" id="targetBadge" title="Meta de puntos para ganar">
+          🎯 <span id="targetScoreDisplay">100</span> pts
+        </div>
+        <button class="icon-btn" id="btnMute" title="Silenciar / Activar Sonido" aria-label="Audio">🔊</button>
+        <button class="icon-btn" id="btnSettings" title="Configurar Partida" aria-label="Ajustes">⚙️</button>
+      </div>
+    </nav>
+
+    <!-- Carrusel Superior de Jugadores (Tarjetas de papel) -->
+    <section class="players-carousel-wrapper" aria-label="Marcador de jugadores">
+      <div class="players-carousel" id="playersCarousel">
+        <!-- Renderizado dinámico de tarjetas de jugador -->
+      </div>
+    </section>
+
+    <!-- Zona Central: Medidor de Codicia y Escenario del Dado -->
+    <section class="center-zone">
+      
+      <div class="turn-label" id="turnLabel" aria-live="polite"></div>
+
+      <!-- El Medidor de Codicia / Puntos en Riesgo -->
+      <div class="greed-meter-container" id="greedMeter">
+        <div class="turn-points-display">
+          <div class="turn-points-label">PUNTOS EN RIESGO</div>
+          <div class="turn-points-value" id="turnPointsValue">0</div>
+        </div>
+        <div class="risk-row">
+          <span class="risk-label">Riesgo de sacar 1</span>
+          <span class="risk-value" id="riskValue">10%</span>
+        </div>
+        <div class="tension-bar-wrap" title="La probabilidad de sacar 1 sube en cada tirada">
+          <div class="tension-bar-fill" id="tensionBarFill"></div>
+        </div>
+        <div class="risk-next" id="riskNext"></div>
+      </div>
+
+      <!-- Escenario: Masita Anfitriona + Dado 3D -->
+      <div class="stage-arena" id="stageArena">
+        
+        <!-- Masita Anfitriona -->
+        <div class="host-masita-wrap masita-idle-anim" id="hostMasitaWrap">
+          <div class="masita-tinted host-masita-body boil-living" id="hostMasitaBody">
+            <img src="assets/sprites/masita_idle.png" class="host-masita-img" id="hostMasitaImg" alt="Masita del jugador en turno" draggable="false">
+            <span class="tint-layer" id="hostTintLayer" style="-webkit-mask-image:url('assets/sprites/masita_idle.png');mask-image:url('assets/sprites/masita_idle.png')"></span>
+          </div>
+          <img src="assets/sprites/fx_dust.png" class="host-dust" id="hostDust" alt="" aria-hidden="true">
+          <img src="assets/sprites/fx_sweat.png" class="host-sweat" id="hostSweat" alt="" aria-hidden="true">
+        </div>
+
+        <!-- El Cubo 3D en CSS -->
+        <div class="dice-stage-wrap" id="diceStageWrap" title="¡Toca el dado para tirar!">
+          <div class="dice-scene" id="diceScene">
+            <div class="dice-cube" id="diceCube">
+              <div class="dice-face face-1"><img src="assets/sprites/dice/face_1.png" alt="Cara 1"></div>
+              <div class="dice-face face-2"><img src="assets/sprites/dice/face_2.png" alt="Cara 2"></div>
+              <div class="dice-face face-3"><img src="assets/sprites/dice/face_3.png" alt="Cara 3"></div>
+              <div class="dice-face face-4"><img src="assets/sprites/dice/face_4.png" alt="Cara 4"></div>
+              <div class="dice-face face-5"><img src="assets/sprites/dice/face_5.png" alt="Cara 5"></div>
+              <div class="dice-face face-6"><img src="assets/sprites/dice/face_6.png" alt="Cara 6"></div>
+            </div>
+          </div>
+          <div class="dice-shadow" id="diceShadow"></div>
+        </div>
+
+      </div>
+
+      <!-- Pista visual de atajos en teclado PC -->
+      <div class="desktop-shortcuts-hint">
+        Atajos: <kbd>Espacio</kbd> = Tirar | <kbd>Enter</kbd> = Plantarse
+      </div>
+
+    </section>
+
+    <!-- Botones Táctiles Inferiores (Ergonómicos para el pulgar) -->
+    <footer class="bottom-controls">
+      <button class="btn-game btn-bank" id="btnBank" disabled>
+        <img src="assets/sprites/icon_bag.png" class="bag-icon" alt="Saquito">
+        <span>GUARDAR (<span id="bankPointsVal">0</span>)</span>
+      </button>
+
+      <button class="btn-game btn-roll" id="btnRoll">
+        <span>¡TIRAR DADO!</span> 🎲
+      </button>
+    </footer>
+
+    <!-- Aviso de cambio de turno -->
+    <div class="turn-toast" id="turnToast" aria-hidden="true"></div>
+
+    <!-- Overlay de Estampida Caótica «¡GAROZOOO!» -->
+    <div class="garozo-sequence-overlay" id="garozoOverlay"></div>
+
+    <!-- Overlay de Victoria «WIN!» -->
+    <div class="win-overlay" id="winOverlay"></div>
+
+    <!-- Pantalla de Inicio -->
+    <div class="modal-overlay active" id="splashOverlay">
+      <div class="modal-card splash-card">
+        <img src="assets/sprites/logo_garozo.png" class="splash-logo boil-living" alt="GAROZO! party game">
+        <img src="assets/sprites/masita_idle.png" class="splash-masita boil-living" alt="Masita">
+        <p class="splash-tagline">Tira, suma, intenta… ¡y no saques 1!</p>
+        <button type="button" class="btn-primary" id="btnPlayTogether">🎲 JUGAR JUNTOS</button>
+        <button type="button" class="btn-add-p" id="btnHowToPlay">¿Cómo se juega?</button>
+      </div>
+    </div>
+
+    <!-- Modal de Configuración de Partida -->
+    <div class="modal-overlay" id="setupModal">
+      <div class="modal-card">
+        <img src="assets/sprites/logo_garozo.png" class="setup-logo" alt="GAROZO!">
+        <h2 class="modal-title">🎲 NUEVA PARTIDA</h2>
+        
+        <!-- Meta de Puntos -->
+        <div class="form-group">
+          <label class="form-label">Meta de Puntos para Ganar:</label>
+          <div class="goal-chips" id="goalChips">
+            <button type="button" class="goal-chip" data-goal="50">50</button>
+            <button type="button" class="goal-chip active" data-goal="100">100</button>
+            <button type="button" class="goal-chip" data-goal="200">200</button>
+            <button type="button" class="goal-chip" data-goal="500">500</button>
+            <button type="button" class="goal-chip" data-goal="1000">1000</button>
+          </div>
+          <input type="number" class="input-pencil" id="customGoalInput" value="100" min="10" max="9999" placeholder="Meta personalizada">
+        </div>
+
+        <!-- Jugadores (2 a 8) -->
+        <div class="form-group">
+          <label class="form-label">Jugadores (de 2 a 8):</label>
+          <div class="players-config-list" id="playersConfigList">
+            <!-- Filas de jugadores configurables -->
+          </div>
+          <button type="button" class="btn-add-p" id="btnAddPlayer">+ Agregar Jugador</button>
+        </div>
+
+        <button type="button" class="btn-primary" id="btnStartGame">¡EMPEZAR FIESTA!</button>
+        <button type="button" class="btn-add-p" id="btnBackToSplash">← Volver al inicio</button>
+      </div>
+    </div>
+
+    <!-- Modal de Reglas Rápidas -->
+    <div class="modal-overlay" id="rulesModal">
+      <div class="modal-card">
+        <h2 class="modal-title">📜 CÓMO JUGAR</h2>
+        <ul class="rules-list">
+          <li>🎲 <strong>Tira el dado</strong> tantas veces como quieras en tu turno.</li>
+          <li>✨ <strong>Caras 2 al 6:</strong> Suman puntos a tu pozo en riesgo.</li>
+          <li>⚠️ <strong>Cara 1 («¡GAROZOOO!»):</strong> ¡Pierdes todo lo acumulado en este turno y pasa el turno!</li>
+          <li>🔥 <strong>El riesgo sube:</strong> la primera tirada tiene 10% de sacar 1 y cada tirada seguida suma +5% (máx. 60%). ¡Mira la barra antes de seguir!</li>
+          <li>💰 <strong>Plantarse (Guardar):</strong> Asegura tus puntos provisionales para siempre en tu marcador.</li>
+          <li>🏆 <strong>Victoria Inmediata:</strong> En cuanto tus puntos acumulados alcancen la meta, ¡Ganas al instante!</li>
+          <li>📱 <strong>Una sola pantalla:</strong> Pásense el móvil o la tablet cuando salga el aviso «¡Te toca!».</li>
+        </ul>
+        <button type="button" class="btn-primary" id="btnCloseRules">¡ENTENDIDO!</button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Scripts del Juego -->
+  <script src="js/state.js?v=8"></script>
+  <script src="js/audio.js?v=8"></script>
+  <script src="js/animations.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
+</body>
+</html>

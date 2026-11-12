@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>CHUPITO! Party Game 🥃</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap">
+
+  <link rel="stylesheet" href="css/main.css?v=7">
+  <link rel="stylesheet" href="css/animations.css?v=7">
+  <link rel="stylesheet" href="css/pencil.css?v=7">
+  <link rel="stylesheet" href="css/chupito.css?v=7">
+
+  <link rel="icon" type="image/png" href="assets/chupito/shot.png?v=7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body class="theme-chupito">
+
+  <main class="sketchbook-container" id="chupitoApp">
+
+    <header class="spiral-rings" aria-hidden="true">
+      <div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div>
+      <div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div>
+    </header>
+
+    <!-- ======================= PANTALLA DE JUEGO ======================= -->
+    <nav class="top-bar">
+      <div class="logo-wrap" id="btnLogo" title="Cómo se juega">
+        <img src="assets/chupito/logo_chupito.png?v=7" class="logo-img" alt="CHUPITO!">
+      </div>
+      <div class="top-actions">
+        <a class="icon-btn" href="index.html" title="Volver al menú de juegos" aria-label="Menú de juegos">🏠</a>
+        <div class="target-badge" title="Meta de puntos para salvarse">🎯 <span id="targetScoreDisplay">100</span></div>
+        <button class="icon-btn" id="btnMute" title="Silenciar / Activar sonido" aria-label="Audio">🔊</button>
+        <button class="icon-btn" id="btnSettings" title="Configurar partida" aria-label="Ajustes">⚙️</button>
+      </div>
+    </nav>
+
+    <section class="players-carousel-wrapper" aria-label="Jugadores">
+      <div class="players-carousel" id="playersCarousel"></div>
+    </section>
+
+    <section class="center-zone">
+      <div class="turn-label" id="turnLabel" aria-live="polite"></div>
+
+      <div class="greed-meter-container">
+        <div class="turn-points-display">
+          <div class="turn-points-label">PUNTOS DEL TURNO</div>
+          <div class="turn-points-value" id="turnPointsValue">0</div>
+        </div>
+        <div class="risk-row">
+          <span class="risk-label">Riesgo de chupito</span>
+          <span class="risk-value" id="riskValue">10%</span>
+        </div>
+        <div class="tension-bar-wrap" title="La probabilidad de sacar 1 sube en cada tirada">
+          <div class="tension-bar-fill" id="tensionBarFill"></div>
+        </div>
+        <div class="risk-next" id="riskNext"></div>
+      </div>
+
+      <div class="stage-arena" id="stageArena">
+        <div class="host-masita-wrap host-bottle masita-idle-anim" id="hostMasitaWrap">
+          <div class="host-masita-body" id="hostMasitaBody">
+            <img src="assets/chupito/bottle_idle.png?v=7" class="host-masita-img" id="hostMasitaImg" alt="Botella anfitriona" draggable="false">
+          </div>
+          <img src="assets/sprites/fx_dust.png" class="host-dust" id="hostDust" alt="" aria-hidden="true">
+          <img src="assets/sprites/fx_sweat.png" class="host-sweat" id="hostSweat" alt="" aria-hidden="true">
+        </div>
+
+        <div class="dice-stage-wrap" id="diceStageWrap" title="¡Toca el dado para tirar!">
+          <div class="dice-scene" id="diceScene">
+            <div class="dice-cube" id="diceCube">
+              <div class="dice-face face-1"><img src="assets/sprites/dice/face_1.png" alt="Cara 1"></div>
+              <div class="dice-face face-2"><img src="assets/sprites/dice/face_2.png" alt="Cara 2"></div>
+              <div class="dice-face face-3"><img src="assets/sprites/dice/face_3.png" alt="Cara 3"></div>
+              <div class="dice-face face-4"><img src="assets/sprites/dice/face_4.png" alt="Cara 4"></div>
+              <div class="dice-face face-5"><img src="assets/sprites/dice/face_5.png" alt="Cara 5"></div>
+              <div class="dice-face face-6"><img src="assets/sprites/dice/face_6.png" alt="Cara 6"></div>
+            </div>
+          </div>
+          <div class="dice-shadow" id="diceShadow"></div>
+        </div>
+      </div>
+
+      <div class="desktop-shortcuts-hint">
+        Atajos: <kbd>Espacio</kbd> = Tirar | <kbd>Enter</kbd> = Plantarse
+      </div>
+    </section>
+
+    <footer class="bottom-controls">
+      <button class="btn-game btn-bank" id="btnBank" disabled>
+        <span>🛡️ PLANTARSE (<span id="bankPointsVal">0</span>)</span>
+      </button>
+      <button class="btn-game btn-roll" id="btnRoll">
+        <span>¡TIRAR!</span> 🎲
+      </button>
+    </footer>
+
+    <div class="turn-toast" id="turnToast" aria-hidden="true"></div>
+
+    <!-- ======================= OVERLAYS DE PARTIDA ======================= -->
+
+    <!-- Sacó 1: ¡CHUPITOOO! -->
+    <div class="drink-overlay" id="drinkOverlay" role="dialog" aria-modal="true" aria-labelledby="drinkTitle">
+      <div class="drink-rays" aria-hidden="true"></div>
+      <h2 class="drink-title" id="drinkTitle"><span>¡CHUPITOOO!</span></h2>
+      <img src="assets/chupito/shot.png?v=7" class="drink-shot" alt="">
+      <p class="drink-who">¡A tomar, <strong id="drinkName">Jugador</strong>!</p>
+      <p class="drink-lost" id="drinkLost"></p>
+      <button type="button" class="btn-primary drink-btn" id="btnDrank"><img src="assets/chupito/shot.png?v=7" class="btn-shot" alt=""> ¡ME LO TOMÉ!</button>
+    </div>
+
+    <!-- Alguien llegó a la meta -->
+    <div class="safe-overlay" id="safeOverlay" role="dialog" aria-modal="true" aria-labelledby="safeTitle">
+      <img src="assets/chupito/crown.png?v=7" class="safe-crown" alt="">
+      <h2 class="safe-title" id="safeTitle"><span id="safeName">Jugador</span><br>¡SE SALVA!</h2>
+      <p class="safe-place" id="safePlace"></p>
+      <img src="assets/chupito/bottle_cheer.png?v=7" class="safe-bottle" alt="">
+      <p class="safe-left" id="safeLeft"></p>
+      <button type="button" class="btn-primary" id="btnSafeContinue">¡QUE SIGA LA FIESTA! ›</button>
+    </div>
+
+    <!-- Final: el último pierde -->
+    <div class="final-overlay" id="finalOverlay" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
+      <div id="finalConfetti" class="confetti-container"></div>
+      <p class="final-kicker">El último en pie…</p>
+      <h2 class="final-title" id="finalTitle"><span id="finalLoser">Jugador</span></h2>
+      <p class="final-sentence">¡se toma el</p>
+      <div class="final-triple"><span>¡TRIPLE!</span></div>
+      <img src="assets/chupito/triple_shots.png?v=7" class="final-shots" alt="Tres chupitos">
+      <ol class="final-ranking" id="finalRanking"></ol>
+      <div class="win-actions">
+        <button class="btn-game btn-roll" id="btnRematch">¡REVANCHA!</button>
+        <button class="btn-game btn-bank" id="btnNewGame">NUEVA PARTIDA</button>
+      </div>
+      <a class="final-home" href="index.html">← Menú de juegos</a>
+    </div>
+
+    <!-- ======================= PANTALLAS DE INICIO ======================= -->
+
+    <!-- 1. Portada -->
+    <div class="modal-overlay screen active" id="splashOverlay">
+      <div class="modal-card screen-card splash-card">
+        <div class="screen-topbar">
+          <a class="icon-btn" href="index.html" aria-label="Menú de juegos">🏠</a>
+          <button type="button" class="icon-btn" id="btnMuteSplash" aria-label="Audio">🔊</button>
+        </div>
+        <img src="assets/chupito/logo_chupito.png?v=7" class="splash-logo boil-living" alt="CHUPITO!">
+        <p class="splash-party">PARTY GAME</p>
+        <div class="splash-hero">
+          <img src="assets/chupito/bottle_run.png?v=7" class="splash-bottle" id="splashBottle" alt="">
+          <div class="splash-chant" id="splashChant">¡Rápido<br>Chupito<br>Chupito<br>Chupito!</div>
+        </div>
+        <p class="splash-tagline">Tira, suma, toma…<br><strong>¡y que gane el más vivo!</strong></p>
+        <button type="button" class="btn-primary btn-big" id="btnPlayTogether">
+          <span class="btn-big-icon">🎲</span>
+          <span class="btn-big-text">JUGAR JUNTOS<small>En este dispositivo · 2–8 jugadores</small></span>
+          <span class="btn-big-arrow">›</span>
+        </button>
+        <button type="button" class="btn-secondary btn-big" id="btnHowToPlay">
+          <span class="btn-big-icon">📖</span>
+          <span class="btn-big-text">¿CÓMO SE JUEGA?<small>Aprende las reglas en 30 segundos</small></span>
+          <span class="btn-big-arrow">›</span>
+        </button>
+        <img src="assets/chupito/shots_cheers.png?v=7" class="splash-cheers" alt="">
+        <p class="responsible">🔞 Sólo mayores de edad · Bebe con responsabilidad</p>
+      </div>
+    </div>
+
+    <!-- 2. Cómo se juega -->
+    <div class="modal-overlay screen" id="rulesModal">
+      <div class="modal-card screen-card">
+        <button type="button" class="screen-back" data-close="rulesModal" aria-label="Volver">←</button>
+        <h2 class="screen-title">¿Cómo se juega?</h2>
+        <ol class="howto">
+          <li><span class="howto-num">1</span><span class="howto-icon">🎲</span>
+            <div><strong>Tira el dado</strong><p>Suma el número a tus puntos del turno, excepto cuando sale 1.</p></div></li>
+          <li><span class="howto-num">2</span><span class="howto-icon">🎲🎲</span>
+            <div><strong>Puedes seguir tirando</strong><p>Acumula puntos del turno tantas veces como quieras… pero el riesgo de sacar 1 sube en cada tirada (10%, 15%, 20%…).</p></div></li>
+          <li><span class="howto-num">3</span><span class="howto-icon">🛡️</span>
+            <div><strong>Plántate</strong><p>Guarda tus puntos y termina tu turno.</p></div></li>
+          <li><span class="howto-num">4</span><img src="assets/chupito/shot.png?v=7" class="howto-img" alt="">
+            <div><strong>Si sale 1… <em class="red">¡CHUPITOO!</em></strong><p>Pierdes los puntos del turno y te tomas un chupito.</p></div></li>
+          <li><span class="howto-num">5</span><img src="assets/chupito/crown.png?v=7" class="howto-img" alt="">
+            <div><strong>Llega a la meta y te salvas</strong><p>El primero en alcanzar la meta gana y sale del juego. Los demás siguen jugando.</p></div></li>
+          <li><span class="howto-num">6</span><img src="assets/chupito/triple_shots.png?v=7" class="howto-img howto-img-wide" alt="">
+            <div><strong>El último pierde</strong><p>El último jugador que quede se toma <em class="red">¡TRIPLE!</em></p></div></li>
+        </ol>
+        <button type="button" class="btn-dark" data-close="rulesModal">← Volver</button>
+      </div>
+    </div>
+
+    <!-- 3. Configura tu partida -->
+    <div class="modal-overlay screen" id="setupModal">
+      <div class="modal-card screen-card">
+        <button type="button" class="screen-back" id="btnSetupBack" aria-label="Volver">←</button>
+        <h2 class="screen-title">Configura tu partida</h2>
+
+        <div class="setup-step">
+          <div class="step-head"><span class="howto-num">1</span><strong>Meta de puntos</strong><span class="step-emoji">🎯</span></div>
+          <div class="goal-stepper">
+            <button type="button" class="stepper-btn" id="btnGoalMinus" aria-label="Bajar meta">−</button>
+            <input type="number" class="goal-value" id="goalValue" value="100" min="10" max="9999" step="10" inputmode="numeric" aria-label="Meta de puntos">
+            <button type="button" class="stepper-btn" id="btnGoalPlus" aria-label="Subir meta">+</button>
+          </div>
+          <div class="goal-chips" id="goalChips">
+            <button type="button" class="goal-chip" data-goal="50">50</button>
+            <button type="button" class="goal-chip active" data-goal="100">100</button>
+            <button type="button" class="goal-chip" data-goal="200">200</button>
+            <button type="button" class="goal-chip" data-goal="500">500</button>
+            <button type="button" class="goal-chip" data-goal="other">Otra</button>
+          </div>
+        </div>
+
+        <div class="setup-step">
+          <div class="step-head"><span class="howto-num">2</span><strong>Jugadores</strong></div>
+          <p class="step-hint">Agrega de 2 a 8 jugadores</p>
+          <div class="players-config-list" id="playersConfigList"></div>
+          <button type="button" class="btn-add-p" id="btnAddPlayer">+ Agregar jugador</button>
+        </div>
+
+        <button type="button" class="btn-primary" id="btnToReady">LISTO ›</button>
+      </div>
+    </div>
+
+    <!-- 4. ¡Listo para jugar! -->
+    <div class="modal-overlay screen" id="readyModal">
+      <div class="modal-card screen-card">
+        <button type="button" class="screen-back" data-back="setupModal" aria-label="Volver">←</button>
+        <h2 class="screen-title">¡Listo para jugar!</h2>
+        <img src="assets/chupito/bottle_cheer.png?v=7" class="ready-bottle boil-living" alt="">
+        <div class="ready-summary">
+          <div class="ready-stats">
+            <div><small>Meta de puntos</small><strong id="readyGoal">100</strong></div>
+            <div><small>Jugadores</small><strong id="readyCount">4</strong></div>
+          </div>
+          <ul class="ready-players" id="readyPlayers"></ul>
+        </div>
+        <button type="button" class="btn-primary btn-big" id="btnStartGame">
+          <span class="btn-big-icon">▶</span><span class="btn-big-text">Comenzar partida</span>
+        </button>
+        <button type="button" class="btn-secondary" data-back="setupModal">← Volver y editar</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="js/state.js?v=8"></script>
+  <script src="js/audio.js?v=8"></script>
+  <script src="js/animations.js?v=8"></script>
+  <script src="js/chupito.js?v=8"></script>
+</body>
+</html>

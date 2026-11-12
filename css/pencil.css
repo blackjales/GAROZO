@@ -1,0 +1,126 @@
+/**
+ * css/pencil.css
+ * Capa de estilo "lápices de colores" compartida por el hub, GAROZO! y CHUPITO!.
+ * Se carga DESPUÉS de main.css: sólo cambia el acabado (texturas, rayado y bordes a mano),
+ * no la maquetación.
+ *
+ * Trucos:
+ *  - Grano de papel: ruido SVG (feTurbulence) en un data-URI, sin imágenes extra.
+ *  - Relleno de lápiz de color: rayas diagonales semitransparentes sobre el color base.
+ *  - Borde a mano: border-radius asimétrico, cada caja un poco "torcida".
+ */
+
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* trazos de lápiz: claros (brillo del papel entre trazo y trazo) */
+  --pencil-hatch: repeating-linear-gradient(-58deg, rgba(255, 255, 255, 0.38) 0 1.5px, transparent 1.5px 5px);
+  --pencil-hatch-dense: repeating-linear-gradient(-58deg, rgba(255, 255, 255, 0.28) 0 1px, transparent 1px 3.5px);
+  --hand-radius-a: 14px 18px 12px 20px / 18px 12px 20px 14px;
+  --hand-radius-b: 18px 12px 20px 14px / 12px 20px 14px 18px;
+}
+
+/* ---------- Papel ---------- */
+body {
+  background-color: #e3dac9;
+  background-image: var(--grain);
+}
+
+.sketchbook-container {
+  background-image:
+    var(--grain),
+    linear-gradient(var(--paper-line) 1px, transparent 1px),
+    radial-gradient(#0000000a 1px, transparent 1px);
+  background-size: 160px 160px, 100% 28px, 16px 16px;
+}
+
+.modal-card {
+  background-image: var(--grain);
+  border-radius: var(--hand-radius-a);
+}
+
+/* ---------- Botones rellenos a lápiz de color ---------- */
+.btn-game,
+.btn-primary,
+.goal-chip,
+.icon-btn,
+.target-badge,
+.player-card,
+.btn-remove-p {
+  background-image: var(--pencil-hatch), var(--grain);
+}
+
+.btn-game,
+.btn-primary {
+  border-radius: var(--hand-radius-a);
+}
+
+.btn-bank {
+  border-radius: var(--hand-radius-b);
+}
+
+.goal-chip {
+  border-radius: 10px 14px 9px 13px / 13px 9px 14px 10px;
+}
+
+.player-card {
+  border-radius: var(--hand-radius-b);
+}
+
+.player-card:nth-child(even) {
+  border-radius: var(--hand-radius-a);
+}
+
+.icon-btn {
+  text-decoration: none;
+  color: inherit;
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+}
+
+.input-pencil {
+  border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px;
+  background-image: var(--grain);
+}
+
+.input-pencil:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 226, 112, 0.9);
+}
+
+/* Barra de riesgo rayada como coloreada a lápiz */
+.tension-bar-fill {
+  background-image: var(--pencil-hatch-dense), linear-gradient(90deg, #99e2b4 0px, #ffd166 120px, #ff758f 240px);
+}
+
+.tension-bar-wrap {
+  border-radius: 8px 10px 7px 9px / 9px 7px 10px 8px;
+}
+
+/* Títulos con resaltador de lápiz amarillo */
+.modal-title {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.modal-title::after {
+  content: '';
+  display: block;
+  height: 8px;
+  margin: 4px auto 0;
+  width: 70%;
+  border-radius: 6px 10px 4px 8px;
+  background: var(--pencil-hatch-dense), var(--marker-yellow);
+  transform: rotate(-1.2deg);
+}
+
+/* Globitos y avisos */
+.turn-toast,
+.dice-value-pop,
+.garozo-lost,
+.winner-name-display,
+.flying-point-bubble {
+  background-image: var(--pencil-hatch), var(--grain);
+}
+
+.turn-toast {
+  border-radius: var(--hand-radius-a);
+}
