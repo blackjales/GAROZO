@@ -54,11 +54,35 @@ class TableAudio extends GarozoAudio {
     this.note(delay, 3130 + Math.random() * 500, .14 * power, .025);
   }
 
+  trampolineBounce() {
+    if (!this.output || this.isMuted) return;
+    // La lona se hunde, dispara el dado y oscila cada vez menos.
+    const start = this.ctx.currentTime + .49;
+    const pitch = [[0, 235], [.09, 116], [.19, 545], [.25, 315],
+      [.31, 425], [.37, 345], [.44, 380], [.51, 360]];
+    for (const [ratio, level] of [[1, .29], [2.02, .065]]) {
+      const spring = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      spring.type = 'triangle';
+      spring.frequency.setValueAtTime(pitch[0][1] * ratio, start);
+      for (const [time, hz] of pitch.slice(1)) {
+        spring.frequency.exponentialRampToValueAtTime(hz * ratio, start + time);
+      }
+      env.gain.setValueAtTime(0, start);
+      env.gain.linearRampToValueAtTime(level * .55, start + .015);
+      env.gain.linearRampToValueAtTime(level, start + .13);
+      env.gain.exponentialRampToValueAtTime(.0001, start + .52);
+      spring.connect(env).connect(this.output);
+      spring.start(start);
+      spring.stop(start + .53);
+    }
+    this.note(1.01, 240, .075, .105, 135, 'triangle');
+  }
+
   roll(short) {
     this.init();
     if (short) return this.clack(.1, .85);
-    this.note(.49, 185, .09, .18, 95, 'triangle');
-    this.note(.59, 125, .09, .2, 350);
+    this.trampolineBounce();
     for (const [ms, power] of TABLE_HITS) this.clack(ms / 1000, power);
   }
 
