@@ -72,23 +72,18 @@ body, #splashOverlay {
 .btn-game:not(:disabled):hover, .btn-primary:hover { translate: 0 -2px; }
 .player-card.active { box-shadow: 2px 4px #302a29; }
 .turn-label { margin: 5px auto 12px; }
-.greed-meter-container {
-  flex-direction: row;
-  justify-content: space-evenly;
-  border: var(--border-pencil);
-  border-radius: var(--hand-radius-a);
-  background: var(--grain), #fffdf6;
-  padding: 10px 2px;
-  box-shadow: 2px 3px #302a29;
+.turn-stats {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 10px; max-width: 100%; margin: 0 auto 8px;
 }
-.turn-points-display { width: 38%; border-right: 2px dashed #cfc4ad; }
-.turn-points-label { font-size: .69rem; letter-spacing: .4px; }
-.turn-history { width: 61%; text-align: center; color: #254e58; }
-.turn-history small { font-size: clamp(.65rem,2.65vw,.8rem); }
-#rollTrail { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 36px; font-weight: bold; }
-#rollTrail img { width: min(15%,32px); }
-#rollTrail img:last-child { animation: stamp .35s ease-out; }
-@keyframes stamp { from { transform: translateY(-14px) rotate(25deg) scale(1.5); } }
+.risk-chip, #pot:not([hidden]) {
+  display: flex; align-items: center; gap: 5px; min-height: 38px;
+  background: #fffaf0; border: 2px solid #302a29; border-radius: 12px;
+  box-shadow: 1px 2px #302a29; padding: 4px 10px; font-size: .78rem; font-weight: bold;
+}
+.risk-chip .turn-points-value { font-size: 1.2rem; color: #a23928; }
+#pot:not([hidden]) { background: var(--pencil-hatch), #ffda65; }
+#potTotal { font-size: .9rem; font-variant-numeric: tabular-nums; }
 .stage-arena { height: clamp(155px,27svh,235px); }
 .host-masita-wrap { left: 14%; width: min(34%,130px); height: 85%; }
 .dice-stage-wrap { right: 15%; }
@@ -133,29 +128,30 @@ body, #splashOverlay {
 #stakes input { width: 100%; min-width: 0; margin-top: 4px; font-size: 16px; }
 #stakes label { min-width: 0; }
 #preview { grid-column: 1/-1; font-size: .8rem; }
-#pot:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  margin: 3px 0 6px;
-  padding: 4px 16px 4px 10px;
-  background: var(--pencil-hatch), #ffda65;
-  border: 2px solid #302a29;
-  border-radius: var(--hand-radius-b);
-  box-shadow: 1px 3px #302a29;
-  font-weight: 700;
+.payment {
+  grid-column: 1/-1; border: 0; display: flex; gap: 6px; flex-wrap: wrap;
 }
-#pot img { width: 28px; height: 28px; object-fit: contain; }
-#pot span { text-transform: uppercase; letter-spacing: 1px; font-size: .8rem; }
-#potTotal {
-  padding-left: 12px;
-  border-left: 2px dashed #76552488;
-  font-size: clamp(1.1rem, 5vw, 1.45rem);
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+.payment legend { margin-bottom: 5px; }
+.payment label {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  flex: 1 1 auto; border: 1.5px solid #302a29; border-radius: 9px;
+  padding: 8px 5px; background: #fffaf0; cursor: pointer;
 }
+.payment label:has(:checked) { background: #a8e4c7; box-shadow: 0 2px #302a29; }
+#stakes .payment input { width: auto; margin: 0; accent-color: #15584f; }
+.player-card:has(.profile-debt) { flex-wrap: wrap; row-gap: 3px; }
+.profile-debt {
+  width: 100%; text-align: center; font-size: .7rem; font-weight: 700;
+  border-top: 1px dashed #302a2966; padding-top: 2px; overflow-wrap: anywhere;
+}
+.debts {
+  width: min(100%, 390px); border-collapse: collapse; font-size: .81rem;
+  font-variant-numeric: tabular-nums; text-align: right; margin: 8px 0;
+}
+.debts caption { font-size: 1rem; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+.debts :is(th,td) { padding: 5px; border-bottom: 1px dashed #302a2955; }
+.debts :is(th,td):first-child { text-align: left; overflow-wrap: anywhere; }
+.debts tfoot { background: #ffda65; font-weight: bold; }
 .rank-name small { display: block; font-size: .74rem; white-space: normal; }
 .win-overlay > * { flex-shrink: 0; }
 .charge-lights {

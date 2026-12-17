@@ -63,3 +63,20 @@ test('Pozo para tres jugadores, unos sin puntos, victoria y revancha', () => {
   game.rollDice(1);
   assert.equal(game.pot, 0);
 });
+
+test('Deuda electrónica excluye la caza y los unos del ganador, incluso con nombres iguales', () => {
+  const game = new State();
+  game.initGame(['Ana','Ana','Leo'], 10, {bet: {entry:1000, fee:100, payment:'debt'}});
+  assert.equal(game.pot, 2000);
+  for (let i = 0; i < 4; i++) {
+    game.rollDice(1);
+    game.finishGarozoSequence();
+  }
+  game.rollDice(6);
+  game.rollDice(4);
+  assert.equal(game.winner.id, game.players[1].id);
+  assert.equal(game.pot, 1200 + 1100);
+  game.rematch();
+  assert.equal(game.electronic, true);
+  assert.equal(game.pot, 2000);
+});

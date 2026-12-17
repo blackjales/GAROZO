@@ -17,7 +17,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const diceStageWrap = $('diceStageWrap');
   const bankPointsVal = $('bankPointsVal');
   const turnPointsValue = $('turnPointsValue');
-  const trail = $('rollTrail');
   const playersCarousel = $('playersCarousel');
   const targetScoreDisplay = $('targetScoreDisplay');
   const btnMute = $('btnMute');
@@ -79,13 +78,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const entry = $('entry');
   const fee = $('fee');
   const enabled = $('betEnabled');
+  const electronic = $('electronic');
   function previewPot() {
     $('stakes').hidden = !enabled.checked;
     $('preview').textContent = entry.validity.valid && fee.validity.valid
-      ? `Pozo inicial: ${money(configPlayers.length * entry.valueAsNumber)} · El ganador se lleva todo. Pagos fuera del juego.`
+      ? electronic.checked
+        ? 'Cada perdedor le paga al ganador su caza más sus unos. Los pagos se hacen fuera del juego.'
+        : `Pozo inicial: ${money(configPlayers.length * entry.valueAsNumber)} · El ganador se lleva todo. Pagos fuera del juego.`
       : 'Usa pesos enteros entre 1 y 999.999.999.';
   }
-  for (const field of [entry, fee, enabled]) field.addEventListener('input', previewPot);
+  enabled.addEventListener('input', previewPot);
+  $('stakes').addEventListener('input', previewPot);
   setupModal.addEventListener('click', e => {
     if (e.target.closest('button')) {
       audio.init();
@@ -164,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
   btnStartGame.addEventListener('click', () => {
     audio.init(); // desbloquea el audio con el primer gesto del usuario
     if (enabled.checked && (!entry.reportValidity() || !fee.reportValidity())) return;
-    const bet = enabled.checked ? {entry: entry.valueAsNumber, fee: fee.valueAsNumber} : null;
+    const bet = enabled.checked ? {entry: entry.valueAsNumber, fee: fee.valueAsNumber, payment: electronic.checked ? 'debt' : 'cash'} : null;
     const validNames = configPlayers.map((n, i) => n.trim() || `Masita ${i + 1}`);
     busy = false;
     state.initGame(validNames, Math.max(10, selectedGoal), { mode: 'classic', bet });
@@ -222,10 +225,17 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
       `;
+      if (state.electronic) {
+        const debt = document.createElement('small');
+        debt.className = 'profile-debt';
+        debt.textContent = 'Debe ' + money(state.contribution(player));
+        card.append(debt);
+      }
       playersCarousel.appendChild(card);
     });
 
     $('pot').hidden = !state.bet;
+    $('potLabel').textContent = state.electronic ? 'Si ganás' : 'Pozo';
     const total = $('potTotal');
     const amount = state.bet ? money(state.pot) : '';
     if (total.textContent !== amount) {
@@ -258,22 +268,9 @@ document.addEventListener('DOMContentLoaded', () => {
     diceStageWrap.classList.toggle('is-disabled', !canAct);
   }
 
-  function updateTurn(provisionalPoints, streak = 0) {
+  function updateTurn(provisionalPoints) {
     turnPointsValue.innerText = provisionalPoints;
     bankPointsVal.innerText = provisionalPoints;
-    trail.replaceChildren();
-    if (!streak) trail.textContent = '¡Tira el dado!';
-    else {
-      const rolls = state.getActivePlayer().rollsHistory.slice(-Math.min(5, streak));
-      if (streak > rolls.length) trail.append('…');
-      for (const value of rolls) {
-        const face = document.createElement('img');
-        face.src = `assets/sprites/dice/face_${value}.png`;
-        face.alt = String(value);
-        trail.append(face);
-      }
-    }
-
     if (provisionalPoints > 0) {
       turnPointsValue.classList.remove('bump');
       void turnPointsValue.offsetWidth;
@@ -332,7 +329,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 9. Conexión de Eventos del Motor con UI y Audio
   state.on('turnChange', ({ player }) => {
     updatePlayersCarousel();
-    updateTurn(0, 0);
+    updateTurn(0);
     anim.setHostColor(player.color);
     anim.setHostPose('idle');
     anim.showTurnToast(player);
@@ -340,7 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   state.on('rollResult', (data) => {
     if (data.isGarozo) {
-      updateTurn(0, 0);
+      updateTurn(0);
       updatePlayersCarousel();
 
       audio.playGarozo();
@@ -349,7 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }, state.bet ? '+' + money(state.bet.fee) : '');
     } else {
       audio.playScoreAdd(data.turnStreak);
-      updateTurn(data.provisionalPoints, data.turnStreak);
+      updateTurn(data.provisionalPoints);
       updatePlayersCarousel();
 
       if (!data.isWin) {
@@ -357,6 +354,34 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   });
+
+  function showDebts(winner, ranking) {
+    const table = document.createElement('table');
+    table.className = 'debts';
+    table.createCaption().textContent = 'Deudas con ' + winner.name;
+    const header = table.createTHead().insertRow();
+    for (const label of ['Jugador', 'Pts', 'Unos', 'Debe']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      header.append(th);
+    }
+    const body = table.createTBody();
+    for (const player of ranking) {
+      const row = body.insertRow();
+      const won = player.id === winner.id;
+      row.insertCell().textContent = (won ? '🏆 ' : '') + player.name;
+      row.insertCell().textContent = player.savedPoints;
+      row.insertCell().textContent = player.shots;
+      row.insertCell().textContent = money(won ? 0 : state.contribution(player));
+    }
+    const total = table.createTFoot().insertRow();
+    const label = total.insertCell();
+    label.colSpan = 3;
+    label.textContent = 'Pozo total';
+    total.insertCell().textContent = money(state.pot);
+    winOverlay.querySelector('.rank-list').replaceWith(table);
+  }
 
   state.on('win', ({ winner }) => {
     updatePlayersCarousel();
@@ -374,6 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
       winOverlay.querySelector('.winner-score-display').textContent =
         `${winner.savedPoints} puntos · ¡Se lleva ${money(state.pot)}!`;
       const ranking = [...state.players].sort((a,b) => b.savedPoints - a.savedPoints);
+      if (state.electronic) return showDebts(winner, ranking);
       winOverlay.querySelectorAll('.rank-name').forEach((name, i) => {
         const info = document.createElement('small');
         info.textContent = `Aportó ${money(state.contribution(ranking[i]))} · Unos: ${ranking[i].shots}`;

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="css/animations.css?v=7">
   <link rel="stylesheet" href="css/pencil.css?v=7">
 
-  <link rel="stylesheet" href="css/garozo.css?v=5">
+  <link rel="stylesheet" href="css/garozo.css?v=6">
   <!-- Favicon e Icono de App -->
   <link rel="icon" type="image/png" href="assets/sprites/masita_idle.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -66,22 +66,15 @@
       
       <div class="turn-label" id="turnLabel" aria-live="polite"></div>
 
-      <!-- El Medidor de Codicia / Puntos en Riesgo -->
-      <div class="greed-meter-container" id="greedMeter">
-        <div class="turn-points-display">
-          <div class="turn-points-label">PUNTOS EN RIESGO</div>
-          <div class="turn-points-value" id="turnPointsValue">0</div>
+      <div class="turn-stats">
+        <div class="risk-chip" aria-live="polite">
+          <span>En riesgo</span>
+          <strong class="turn-points-value" id="turnPointsValue">0</strong> pts
         </div>
-        <div class="turn-history">
-          <div id="rollTrail" aria-label="Últimas tiradas del turno">¡Tira el dado!</div>
-          <small>Probabilidad de sacar 1 · <b>1 de 6</b></small>
+        <div id="pot" hidden aria-live="polite" aria-atomic="true">
+          <span id="potLabel">Pozo</span>
+          <strong id="potTotal"></strong>
         </div>
-      </div>
-
-      <div id="pot" hidden aria-live="polite" aria-atomic="true">
-        <img src="assets/sprites/icon_bag.png" alt="">
-        <span>Pozo</span>
-        <strong id="potTotal"></strong>
       </div>
       <!-- Trampolín y dado -->
       <div class="stage-arena" id="stageArena">
@@ -167,6 +160,11 @@
         <div class="bet-box">
           <label><input type="checkbox" id="betEnabled"> Jugar con apuesta</label>
           <div id="stakes" hidden>
+            <fieldset class="payment">
+              <legend>Forma de pago</legend>
+              <label><input type="radio" name="payment" value="cash" checked> Efectivo</label>
+              <label><input type="radio" name="payment" value="debt" id="electronic"> Deuda electrónica</label>
+            </fieldset>
             <label>Caza por jugador ($)<input id="entry" type="number" inputmode="numeric" class="input-pencil" value="1000" min="1" max="999999999" step="1" required></label>
             <label>Por cada 1 ($)<input id="fee" type="number" inputmode="numeric" class="input-pencil" value="100" min="1" max="999999999" step="1" required></label>
             <small id="preview"></small>
@@ -207,7 +205,7 @@
           <li>🎲 <strong>Tira el dado</strong> tantas veces como quieras en tu turno.</li>
           <li>✨ <strong>Caras 2 al 6:</strong> Suman puntos a tu pozo en riesgo.</li>
           <li>⚠️ <strong>Cara 1 («¡GAROZOOO!»):</strong> ¡Pierdes todo lo acumulado en este turno y pasa el turno!</li>
-          <li>Con apuesta, todos ponen la caza inicial. Cada 1 suma el costo elegido al pozo, incluso sin puntos en riesgo. El ganador se lleva todo. Los pagos se hacen fuera del juego.</li>
+          <li>En efectivo, el ganador se lleva todas las cazas y penalizaciones. Con deuda electrónica, cada perdedor le paga su caza más el costo de sus unos. Los pagos se hacen fuera del juego.</li>
           <li>🎲 <strong>Dado justo:</strong> cada cara tiene la misma probabilidad en cada tirada. La de sacar un 1 siempre es 1 de 6 (16,67 %), para todos.</li>
           <li>💰 <strong>Plantarse (Guardar):</strong> Asegura tus puntos provisionales para siempre en tu marcador.</li>
           <li>🏆 <strong>Victoria Inmediata:</strong> En cuanto tus puntos acumulados alcancen la meta, ¡Ganas al instante!</li>
@@ -220,10 +218,10 @@
   </main>
 
   <!-- Scripts del Juego -->
-  <script src="js/state.js?v=11"></script>
+  <script src="js/state.js?v=12"></script>
   <script src="js/audio.js?v=8"></script>
   <script src="js/animations.js?v=11"></script>
   <script src="js/table.js?v=3"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

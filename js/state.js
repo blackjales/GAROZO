@@ -102,8 +102,16 @@ class GarozoGameState {
     return this.bet ? this.bet.entry + player.shots * this.bet.fee : 0;
   }
 
+  get electronic() {
+    return this.bet?.payment === 'debt';
+  }
+
+  // Durante la partida se muestra lo que cobraría el jugador en turno si gana.
   get pot() {
-    return this.players.reduce((total, p) => total + this.contribution(p), 0);
+    const recipient = this.winner || this.getActivePlayer();
+    return this.players.reduce((total, p) =>
+      this.electronic && p.id === recipient.id ? total : total + this.contribution(p), 0);
+
   }
 
   getActivePlayer() {
