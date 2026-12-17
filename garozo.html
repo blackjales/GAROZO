@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/animations.css?v=7">
   <link rel="stylesheet" href="css/pencil.css?v=7">
 
+  <link rel="stylesheet" href="css/garozo.css?v=5">
   <!-- Favicon e Icono de App -->
   <link rel="icon" type="image/png" href="assets/sprites/masita_idle.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -71,27 +72,31 @@
           <div class="turn-points-label">PUNTOS EN RIESGO</div>
           <div class="turn-points-value" id="turnPointsValue">0</div>
         </div>
-        <div class="risk-row">
-          <span class="risk-label">Riesgo de sacar 1</span>
-          <span class="risk-value" id="riskValue">10%</span>
+        <div class="turn-history">
+          <div id="rollTrail" aria-label="Últimas tiradas del turno">¡Tira el dado!</div>
+          <small>Probabilidad de sacar 1 · <b>1 de 6</b></small>
         </div>
-        <div class="tension-bar-wrap" title="La probabilidad de sacar 1 sube en cada tirada">
-          <div class="tension-bar-fill" id="tensionBarFill"></div>
-        </div>
-        <div class="risk-next" id="riskNext"></div>
       </div>
 
-      <!-- Escenario: Masita Anfitriona + Dado 3D -->
+      <div id="pot" hidden aria-live="polite" aria-atomic="true">
+        <img src="assets/sprites/icon_bag.png" alt="">
+        <span>Pozo</span>
+        <strong id="potTotal"></strong>
+      </div>
+      <!-- Trampolín y dado -->
       <div class="stage-arena" id="stageArena">
         
-        <!-- Masita Anfitriona -->
-        <div class="host-masita-wrap masita-idle-anim" id="hostMasitaWrap">
-          <div class="masita-tinted host-masita-body boil-living" id="hostMasitaBody">
-            <img src="assets/sprites/masita_idle.png" class="host-masita-img" id="hostMasitaImg" alt="Masita del jugador en turno" draggable="false">
-            <span class="tint-layer" id="hostTintLayer" style="-webkit-mask-image:url('assets/sprites/masita_idle.png');mask-image:url('assets/sprites/masita_idle.png')"></span>
+        <div class="trampoline" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <div id="mat"></div>
+        </div>
+        <div id="jumper" aria-hidden="true">
+          <div id="hostMasitaWrap">
+            <div class="masita-tinted" id="hostMasitaBody">
+              <img id="hostMasitaImg" src="assets/sprites/masita_idle.png" alt="">
+              <span id="hostTintLayer" class="tint-layer"></span>
+            </div>
           </div>
-          <img src="assets/sprites/fx_dust.png" class="host-dust" id="hostDust" alt="" aria-hidden="true">
-          <img src="assets/sprites/fx_sweat.png" class="host-sweat" id="hostSweat" alt="" aria-hidden="true">
         </div>
 
         <!-- El Cubo 3D en CSS -->
@@ -143,7 +148,10 @@
     <div class="modal-overlay active" id="splashOverlay">
       <div class="modal-card splash-card">
         <img src="assets/sprites/logo_garozo.png" class="splash-logo boil-living" alt="GAROZO! party game">
-        <img src="assets/sprites/masita_idle.png" class="splash-masita boil-living" alt="Masita">
+        <div class="cover-scene" aria-hidden="true">
+          <img src="assets/sprites/masita_run.png" class="splash-masita" alt="">
+          <img src="assets/sprites/dice/face_5.png" class="cover-die" alt="">
+        </div>
         <p class="splash-tagline">Tira, suma, intenta… ¡y no saques 1!</p>
         <button type="button" class="btn-primary" id="btnPlayTogether">🎲 JUGAR JUNTOS</button>
         <button type="button" class="btn-add-p" id="btnHowToPlay">¿Cómo se juega?</button>
@@ -156,6 +164,14 @@
         <img src="assets/sprites/logo_garozo.png" class="setup-logo" alt="GAROZO!">
         <h2 class="modal-title">🎲 NUEVA PARTIDA</h2>
         
+        <div class="bet-box">
+          <label><input type="checkbox" id="betEnabled"> Jugar con apuesta</label>
+          <div id="stakes" hidden>
+            <label>Caza por jugador ($)<input id="entry" type="number" inputmode="numeric" class="input-pencil" value="1000" min="1" max="999999999" step="1" required></label>
+            <label>Por cada 1 ($)<input id="fee" type="number" inputmode="numeric" class="input-pencil" value="100" min="1" max="999999999" step="1" required></label>
+            <small id="preview"></small>
+          </div>
+        </div>
         <!-- Meta de Puntos -->
         <div class="form-group">
           <label class="form-label">Meta de Puntos para Ganar:</label>
@@ -191,7 +207,8 @@
           <li>🎲 <strong>Tira el dado</strong> tantas veces como quieras en tu turno.</li>
           <li>✨ <strong>Caras 2 al 6:</strong> Suman puntos a tu pozo en riesgo.</li>
           <li>⚠️ <strong>Cara 1 («¡GAROZOOO!»):</strong> ¡Pierdes todo lo acumulado en este turno y pasa el turno!</li>
-          <li>🔥 <strong>El riesgo sube:</strong> la primera tirada tiene 10% de sacar 1 y cada tirada seguida suma +5% (máx. 60%). ¡Mira la barra antes de seguir!</li>
+          <li>Con apuesta, todos ponen la caza inicial. Cada 1 suma el costo elegido al pozo, incluso sin puntos en riesgo. El ganador se lleva todo. Los pagos se hacen fuera del juego.</li>
+          <li>🎲 <strong>Dado justo:</strong> cada cara tiene la misma probabilidad en cada tirada. La de sacar un 1 siempre es 1 de 6 (16,67 %), para todos.</li>
           <li>💰 <strong>Plantarse (Guardar):</strong> Asegura tus puntos provisionales para siempre en tu marcador.</li>
           <li>🏆 <strong>Victoria Inmediata:</strong> En cuanto tus puntos acumulados alcancen la meta, ¡Ganas al instante!</li>
           <li>📱 <strong>Una sola pantalla:</strong> Pásense el móvil o la tablet cuando salga el aviso «¡Te toca!».</li>
@@ -203,9 +220,10 @@
   </main>
 
   <!-- Scripts del Juego -->
-  <script src="js/state.js?v=8"></script>
+  <script src="js/state.js?v=11"></script>
   <script src="js/audio.js?v=8"></script>
-  <script src="js/animations.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/animations.js?v=11"></script>
+  <script src="js/table.js?v=2"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

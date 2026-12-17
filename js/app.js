@@ -7,7 +7,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Instanciación de subsistemas
   const state = new GarozoGameState();
-  const audio = new GarozoAudio();
+  const audio = new TableAudio();
   const anim = new GarozoAnimations();
 
   // 2. Elementos DOM
@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const diceStageWrap = $('diceStageWrap');
   const bankPointsVal = $('bankPointsVal');
   const turnPointsValue = $('turnPointsValue');
-  const tensionBarFill = $('tensionBarFill');
+  const trail = $('rollTrail');
   const playersCarousel = $('playersCarousel');
   const targetScoreDisplay = $('targetScoreDisplay');
   const btnMute = $('btnMute');
@@ -37,8 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnAddPlayer = $('btnAddPlayer');
   const btnStartGame = $('btnStartGame');
   const turnLabel = $('turnLabel');
-  const riskValue = $('riskValue');
-  const riskNext = $('riskNext');
+
 
   // Mismos colores que asigna el motor (state.js) — para previsualizarlos en la configuración
   const PLAYER_COLORS = GarozoGameState.PLAYER_COLORS;
@@ -76,8 +75,27 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAudioButton();
   });
 
+  const money = value => '$' + value.toLocaleString('es-CO');
+  const entry = $('entry');
+  const fee = $('fee');
+  const enabled = $('betEnabled');
+  function previewPot() {
+    $('stakes').hidden = !enabled.checked;
+    $('preview').textContent = entry.validity.valid && fee.validity.valid
+      ? `Pozo inicial: ${money(configPlayers.length * entry.valueAsNumber)} · El ganador se lleva todo. Pagos fuera del juego.`
+      : 'Usa pesos enteros entre 1 y 999.999.999.';
+  }
+  for (const field of [entry, fee, enabled]) field.addEventListener('input', previewPot);
+  setupModal.addEventListener('click', e => {
+    if (e.target.closest('button')) {
+      audio.init();
+      audio.note(0, 700, .055, .085, 420);
+    }
+  });
+
   // 4. Modal de Configuración y Gestión de Jugadores
   function renderPlayersConfig() {
+    previewPot();
     playersConfigList.innerHTML = '';
     configPlayers.forEach((name, index) => {
       const row = document.createElement('div');
@@ -145,14 +163,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   btnStartGame.addEventListener('click', () => {
     audio.init(); // desbloquea el audio con el primer gesto del usuario
+    if (enabled.checked && (!entry.reportValidity() || !fee.reportValidity())) return;
+    const bet = enabled.checked ? {entry: entry.valueAsNumber, fee: fee.valueAsNumber} : null;
     const validNames = configPlayers.map((n, i) => n.trim() || `Masita ${i + 1}`);
     busy = false;
-    state.initGame(validNames, Math.max(10, selectedGoal), { mode: 'classic' });
+    state.initGame(validNames, Math.max(10, selectedGoal), { mode: 'classic', bet });
     setupModal.classList.remove('active');
     splashOverlay.classList.remove('active');
   });
 
   function openSetup() {
+    if (busy || state.status === 'GAROZO') return;
+
     splashOverlay.classList.remove('active');
     renderPlayersConfig();
     setupModal.classList.add('active');
@@ -203,6 +225,15 @@ document.addEventListener('DOMContentLoaded', () => {
       playersCarousel.appendChild(card);
     });
 
+    $('pot').hidden = !state.bet;
+    const total = $('potTotal');
+    const amount = state.bet ? money(state.pot) : '';
+    if (total.textContent !== amount) {
+      total.textContent = amount;
+      if (amount && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        total.animate?.([{transform: 'scale(1.12)'}, {transform: 'scale(1)'}], 320);
+      }
+    }
     targetScoreDisplay.innerText = snapshot.targetScore;
 
     if (snapshot.activePlayer) {
@@ -227,25 +258,21 @@ document.addEventListener('DOMContentLoaded', () => {
     diceStageWrap.classList.toggle('is-disabled', !canAct);
   }
 
-  // Medidor de Tensión: muestra el riesgo REAL de la próxima tirada (versión "moneda que se calienta")
-  function updateGreedMeter(provisionalPoints, streak = 0) {
+  function updateTurn(provisionalPoints, streak = 0) {
     turnPointsValue.innerText = provisionalPoints;
     bankPointsVal.innerText = provisionalPoints;
-
-    const risk = GarozoGameState.riskFor(streak);
-    const nextRisk = GarozoGameState.riskFor(streak + 1);
-    const riskPct = Math.round(risk * 100);
-    riskValue.textContent = `${riskPct}%`;
-    riskValue.dataset.level = risk >= 0.4 ? 'high' : risk >= 0.25 ? 'mid' : 'low';
-    riskNext.textContent = risk >= GarozoGameState.RISK_MAX
-      ? '¡Riesgo al máximo! 😱'
-      : `Si tiras y sale bien, la siguiente: ${Math.round(nextRisk * 100)}%`;
-
-    tensionBarFill.style.width = `${(risk / GarozoGameState.RISK_MAX) * 100}%`;
-    tensionBarFill.classList.toggle('tension-high', risk >= 0.25);
-    riskValue.classList.remove('bump');
-    void riskValue.offsetWidth;
-    if (streak > 0) riskValue.classList.add('bump');
+    trail.replaceChildren();
+    if (!streak) trail.textContent = '¡Tira el dado!';
+    else {
+      const rolls = state.getActivePlayer().rollsHistory.slice(-Math.min(5, streak));
+      if (streak > rolls.length) trail.append('…');
+      for (const value of rolls) {
+        const face = document.createElement('img');
+        face.src = `assets/sprites/dice/face_${value}.png`;
+        face.alt = String(value);
+        trail.append(face);
+      }
+    }
 
     if (provisionalPoints > 0) {
       turnPointsValue.classList.remove('bump');
@@ -265,15 +292,16 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshButtons();
 
     // Se decide el resultado antes de animar, para que el dado caiga en la cara correcta
-    const diceResult = GarozoGameState.rollDie(state.turnStreak);
+    const diceResult = state.drawDie();
 
-    await anim.playKickAndRoll(
-      diceResult,
-      () => audio.playKick(),
-      () => audio.playDiceBounce(1.0)
-    );
-
+    await rollWithBounce(anim, audio, diceResult);
     anim.popDiceValue(diceResult);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('diceShadow').animate?.([
+        { scale: '0.6', opacity: 0.9 },
+        { scale: '2.2', opacity: 0 }
+      ], { duration: 360, easing: 'ease-out' });
+    }
 
     busy = false;
     state.rollDice(diceResult);
@@ -304,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 9. Conexión de Eventos del Motor con UI y Audio
   state.on('turnChange', ({ player }) => {
     updatePlayersCarousel();
-    updateGreedMeter(0, 0);
+    updateTurn(0, 0);
     anim.setHostColor(player.color);
     anim.setHostPose('idle');
     anim.showTurnToast(player);
@@ -312,16 +340,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   state.on('rollResult', (data) => {
     if (data.isGarozo) {
-      updateGreedMeter(0, 0);
+      updateTurn(0, 0);
       updatePlayersCarousel();
 
       audio.playGarozo();
       anim.playGarozoSequence(data.lostPoints, () => {
         state.finishGarozoSequence();
-      });
+      }, state.bet ? '+' + money(state.bet.fee) : '');
     } else {
       audio.playScoreAdd(data.turnStreak);
-      updateGreedMeter(data.provisionalPoints, data.turnStreak);
+      updateTurn(data.provisionalPoints, data.turnStreak);
       updatePlayersCarousel();
 
       if (!data.isWin) {
@@ -342,12 +370,22 @@ document.addEventListener('DOMContentLoaded', () => {
       () => state.rematch(),
       () => openSetup()
     );
+    if (state.bet) {
+      winOverlay.querySelector('.winner-score-display').textContent =
+        `${winner.savedPoints} puntos · ¡Se lleva ${money(state.pot)}!`;
+      const ranking = [...state.players].sort((a,b) => b.savedPoints - a.savedPoints);
+      winOverlay.querySelectorAll('.rank-name').forEach((name, i) => {
+        const info = document.createElement('small');
+        info.textContent = `Aportó ${money(state.contribution(ranking[i]))} · Unos: ${ranking[i].shots}`;
+        name.append(info);
+      });
+    }
   });
 
   // 10. Listeners de Botones y Toques Táctiles
   btnRoll.addEventListener('click', handleRoll);
   btnBank.addEventListener('click', handleBank);
-  diceStageWrap.addEventListener('click', handleRoll);
+  $('stageArena').addEventListener('click', handleRoll);
 
   // Atajos de teclado (Espacio = Tirar, Enter = Plantarse, M = Mute)
   window.addEventListener('keydown', (e) => {
@@ -375,6 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 11. Inicio: pantalla de bienvenida (sin arrancar la partida)
   anim.setHostColor(PLAYER_COLORS[0]);
+  anim.setHostPose('idle');
   renderPlayersConfig();
   refreshButtons();
 });

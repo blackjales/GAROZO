@@ -13,6 +13,7 @@ class GarozoGameState {
   constructor() {
     this.players = [];
     this.mode = 'classic';
+    this.bet = null;
     this.targetScore = 100;
     this.activePlayerIndex = 0;
     this.provisionalPoints = 0;
@@ -71,6 +72,7 @@ class GarozoGameState {
 
     const colors = GarozoGameState.PLAYER_COLORS;
     this.mode = options.mode || this.mode || 'classic';
+    this.bet = this.mode === 'classic' && options.bet ? {...options.bet} : null;
     this.players = playerNames.map((name, idx) => ({
       id: `player_${idx + 1}`,
       name: name.trim() || `Jugador ${idx + 1}`,
@@ -96,6 +98,14 @@ class GarozoGameState {
     this.emit('turnChange', { player: this.getActivePlayer() });
   }
 
+  contribution(player) {
+    return this.bet ? this.bet.entry + player.shots * this.bet.fee : 0;
+  }
+
+  get pot() {
+    return this.players.reduce((total, p) => total + this.contribution(p), 0);
+  }
+
   getActivePlayer() {
     return this.players[this.activePlayerIndex] || null;
   }
@@ -105,7 +115,7 @@ class GarozoGameState {
   }
 
   /**
-   * Riesgo progresivo (estilo "moneda que se calienta"):
+   * Riesgo progresivo exclusivo de CHUPITO!:
    * la primera tirada del turno tiene 10% de sacar 1, y cada tirada buena seguida suma +5%,
    * hasta un máximo de 60%. Así plantarse temprano es seguro y estirar la racha da vértigo.
    */
@@ -114,14 +124,30 @@ class GarozoGameState {
   }
 
   /** Tira el dado con el riesgo que corresponde a la racha. Caras 2–6 equiprobables. */
-  static rollDie(streak = 0) {
+  static rollSurvivalDie(streak = 0) {
     if (Math.random() < GarozoGameState.riskFor(streak)) return 1;
     return 2 + Math.floor(Math.random() * 5);
   }
 
+  // 252 valores aceptados: exactamente 42 por cara. Descartamos 252–255.
+  static rollDie() {
+    if (!globalThis.crypto?.getRandomValues) return 1 + Math.floor(Math.random() * 6);
+    const byte = new Uint8Array(1);
+    do {
+      globalThis.crypto.getRandomValues(byte);
+    } while (byte[0] >= 252);
+    return 1 + byte[0] % 6;
+  }
+
+  drawDie() {
+    return this.mode === 'survival'
+      ? GarozoGameState.rollSurvivalDie(this.turnStreak)
+      : GarozoGameState.rollDie();
+  }
+
   /** Riesgo de la PRÓXIMA tirada del jugador activo */
   getCurrentRisk() {
-    return GarozoGameState.riskFor(this.turnStreak);
+    return this.mode === 'survival' ? GarozoGameState.riskFor(this.turnStreak) : 1 / 6;
   }
 
   /**
@@ -141,7 +167,7 @@ class GarozoGameState {
 
     const diceValue = (forcedValue >= 1 && forcedValue <= 6)
       ? forcedValue
-      : GarozoGameState.rollDie(this.turnStreak);
+      : this.drawDie();
 
     this.lastRoll = diceValue;
     player.rollsHistory.push(diceValue);
@@ -285,13 +311,14 @@ class GarozoGameState {
   /** Reinicia con los mismos jugadores, meta y modo */
   rematch() {
     if (!this.players.length) return;
-    this.initGame(this.players.map(p => p.name), this.targetScore, { mode: this.mode });
+    this.initGame(this.players.map(p => p.name), this.targetScore, { mode: this.mode, bet: this.bet });
   }
 
   getSnapshot() {
     return {
       status: this.status,
       mode: this.mode,
+      bet: this.bet && {...this.bet},
       targetScore: this.targetScore,
       activePlayerIndex: this.activePlayerIndex,
       activePlayer: this.getActivePlayer(),
@@ -313,6 +340,7 @@ class GarozoGameState {
 
   loadState(stateObj) {
     if (typeof stateObj === 'string') stateObj = JSON.parse(stateObj);
+    this.bet = stateObj.bet || null;
     this.players = stateObj.players || [];
     this.mode = stateObj.mode || 'classic';
     this.targetScore = stateObj.targetScore || 100;

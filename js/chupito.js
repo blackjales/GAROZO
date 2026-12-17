@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
     busy = true;
     refreshButtons();
 
-    const value = GarozoGameState.rollDie(state.turnStreak);
+    const value = state.drawDie();
     await anim.playKickAndRoll(value, () => audio.playKick(), () => audio.playDiceBounce(1.0));
     anim.popDiceValue(value);
 

@@ -224,7 +224,7 @@ class GarozoAnimations {
   /**
    * Secuencia de Caos «¡GAROZOOO!» (Tirada = 1)
    */
-  playGarozoSequence(lostPoints, onComplete) {
+  playGarozoSequence(lostPoints, onComplete, charge = '') {
     this.setHostPose('shock');
 
     setTimeout(() => {
@@ -245,6 +245,18 @@ class GarozoAnimations {
         `;
       }
 
+      if (charge && this.garozoOverlay) {
+        const lights = document.createElement('div');
+        lights.className = charge.length > 6 ? 'charge-lights long' : 'charge-lights';
+        lights.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 12; i++) {
+          const tag = document.createElement('b');
+          tag.textContent = charge;
+          tag.style.animationDelay = (i % 4) * .13 + 's';
+          lights.append(tag);
+        }
+        this.garozoOverlay.append(lights);
+      }
       this.spawnChaosStampede();
 
       setTimeout(() => {
